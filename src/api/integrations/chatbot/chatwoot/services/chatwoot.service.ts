@@ -42,6 +42,15 @@ interface ChatwootMessage {
 }
 
 export class ChatwootService {
+  // Creative (SPT-608161): dominios cuya vista previa hace que WhatsApp descarte el mensaje.
+  // Para agregar otra pasarela, sumar su dominio a esta lista.
+  private static readonly DOMINIOS_SIN_PREVIEW = ['checkout.baccredomatic.com', 'pay.neolink.com.gt'];
+
+  private static permitePreview(texto?: string): boolean {
+    const t = (texto ?? '').toLowerCase();
+    return !ChatwootService.DOMINIOS_SIN_PREVIEW.some((d) => t.includes(d));
+  }
+
   private readonly logger = new Logger('ChatwootService');
 
   // Lock polling delay
@@ -1553,6 +1562,8 @@ export class ChatwootService {
               text: formatText,
               delay: Math.floor(Math.random() * (2000 - 500 + 1)) + 500,
               quoted: await this.getQuotedMessage(body, instance),
+              // Creative (SPT-608161): sin vista previa para links de pago; si no, WhatsApp descarta el mensaje
+              linkPreview: ChatwootService.permitePreview(formatText) ? undefined : false,
             };
 
             sendTelemetry('/message/sendText');
@@ -1639,6 +1650,7 @@ export class ChatwootService {
           number: chatId,
           text: body.content.replace(/\\\r\n|\\\n|\n/g, '\n'),
           delay: Math.floor(Math.random() * (2000 - 500 + 1)) + 500,
+          linkPreview: ChatwootService.permitePreview(body.content) ? undefined : false,
         };
 
         sendTelemetry('/message/sendText');
